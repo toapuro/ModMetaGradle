@@ -1,4 +1,4 @@
-package io.github.toapuro.modmetagradle.toml
+package io.github.toapuro.modmetagradle.serializer
 
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.PROPERTY)

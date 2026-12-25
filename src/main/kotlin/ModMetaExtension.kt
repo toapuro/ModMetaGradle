@@ -1,35 +1,29 @@
-@file:Suppress("unused")
-
 package io.github.toapuro.modmetagradle
 
-import io.github.toapuro.modmetagradle.logic.Dependencies
-import io.github.toapuro.modmetagradle.logic.MetaInfo
-import org.gradle.api.Action
+import io.github.toapuro.modmetagradle.gradle.IDependenciesProvider
+import io.github.toapuro.modmetagradle.gradle.MetaInfoCommon
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.Nested
+import org.gradle.api.tasks.OutputFile
 
-/**
- * @see ModMetaExtensionImpl
- */
 interface ModMetaExtension {
+    /** Default build/generated/modMeta/(neoforge.)mods.toml, copied into META-INF by processResources */
+    @get:OutputFile
     val outputFile: RegularFileProperty
 
     @get:Nested
-    val file: MetaInfo.FileMeta
+    val file: MetaInfoCommon.FileMeta
 
     @get:Nested
-    val mod: MetaInfo.ModMeta
+    val mod: MetaInfoCommon.ModMeta
 
     @get:Nested
-    val dependencies: Dependencies
+    val dependencies: IDependenciesProvider
 
-    fun file(action: Action<in MetaInfo.FileMeta>) = action.execute(file)
+    /** Resets [outputFile] to the default location */
+    fun autoBuildOutput()
 
-    fun mod(action: Action<in MetaInfo.ModMeta>) = action.execute(mod)
-
-    fun dependencies(action: Action<in Dependencies>) {
-        action.execute(dependencies)
+    companion object {
+        const val NAME: String = "modMeta"
     }
-
-    fun autoForgeOutput()
 }

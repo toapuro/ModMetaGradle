@@ -1,24 +1,25 @@
 
 import com.electronwill.nightconfig.core.Config
+import com.electronwill.nightconfig.toml.TomlParser
 import com.electronwill.nightconfig.toml.TomlWriter
-import io.github.toapuro.modmetagradle.toml.ObjectSerializer
+import io.github.toapuro.modmetagradle.serializer.ObjectSerializer
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.testfixtures.ProjectBuilder
-import java.io.PrintWriter
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
-inline fun <reified T> ObjectFactory.constProperty(value: T?): Property<T> =
+inline fun <reified T : Any> ObjectFactory.constProperty(value: T?): Property<T> =
     property(T::class.java).apply { set(value) }
-inline fun <reified T> ObjectFactory.constListProperty(value: List<T>): ListProperty<T> =
+inline fun <reified T : Any> ObjectFactory.constListProperty(value: List<T>): ListProperty<T> =
     listProperty(T::class.java).apply { set(value) }
-inline fun <reified K, reified V> ObjectFactory.constMapProperty(map: Map<K, V>): MapProperty<K, V> =
+inline fun <reified K : Any, reified V : Any> ObjectFactory.constMapProperty(map: Map<K, V>): MapProperty<K, V> =
     mapProperty(K::class.java, V::class.java).apply { putAll(map) }
 
 
-object ObjectSerializerTest {
+class ObjectSerializerTest {
 
     @Test
     fun serializeTest() {
@@ -35,7 +36,11 @@ object ObjectSerializerTest {
         val config = Config.inMemory()
         ObjectSerializer.serialize<TestData>(TestData::class, data, config)
 
-        TomlWriter().write(config, PrintWriter(System.out))
+        val parsed = TomlParser().parse(TomlWriter().writeToString(config))
+        assertEquals("HelloWorld", parsed.get("name"))
+        assertEquals("1.0", parsed.get("version"))
+        assertEquals(listOf("element1", "element2"), parsed.get("hoge"))
+        assertEquals("pong", parsed.get("huga.ping"))
     }
 
     data class TestData(
