@@ -1,9 +1,15 @@
-package io.github.toapuro.modmetagradle.toml
+package io.github.toapuro.modmetagradle.serializer
 
 import com.electronwill.nightconfig.core.Config
-import groovy.json.JsonException
+import io.github.toapuro.modmetagradle.ext.newConfig
 import io.github.toapuro.modmetagradle.ext.nullIfEmpty
-import io.github.toapuro.modmetagradle.toml.ObjectSerializer.TRANSFORMS
+import io.github.toapuro.modmetagradle.ext.setValueList
+import io.github.toapuro.modmetagradle.gradle.MetaInfoCommon
+import io.github.toapuro.modmetagradle.serializer.ObjectSerializer.TRANSFORMS
+import io.github.toapuro.modmetagradle.serializer.toml.ConfigName
+import io.github.toapuro.modmetagradle.serializer.toml.HideFromConfig
+import io.github.toapuro.modmetagradle.serializer.toml.ITransformable
+import org.gradle.api.GradleException
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
@@ -20,8 +26,11 @@ import kotlin.reflect.full.memberProperties
 object ObjectSerializer {
     private val TRANSFORMS = mutableMapOf<KClass<*>, (Any?) -> Any?>()
 
+    fun <T: MetaInfoCommon.SerializableMeta> serialize(data: T, config: Config) =
+        serialize(data.topClass(), data, config)
+
     @Suppress("UNCHECKED_CAST")
-    fun <T: Any> serialize(valueKlass: KClass<in T>, data: T, config: Config) {
+    fun <T: Any> serialize(valueKlass: KClass<out T>, data: T, config: Config) {
         valueKlass.memberProperties
             .filter { field -> field.findAnnotations(HideFromConfig::class).isEmpty() }
             .forEach { field ->
@@ -41,26 +50,27 @@ object ObjectSerializer {
                 }
 
                 if(rawValue != null) {
-                    config.set<Any>(name, rawValue)
+                    config.setValueList(listOf(name), rawValue)
                 } else if(isRequired) {
-                    throw JsonException("Property \"${name}\" is required ${field.annotations}")
+                    throw GradleException("Property \"${name}\" is required")
                 }
             }
     }
 
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> registerTransformer(klass: KClass<T>, converter: (T?) -> Any?) {
-        TRANSFORMS.put(klass, { converter.invoke(it as T?) })
+        TRANSFORMS.put(klass) { converter.invoke(it as T?) }
     }
 
     init {
         registerTransformer(Property::class) { it?.orNull }
-        registerTransformer(MapProperty::class) { it?.get()?.nullIfEmpty()}
-        registerTransformer(ListProperty::class) { it?.get()?.nullIfEmpty() }
+        registerTransformer(ITransformable::class) { it?.transform() }
+        registerTransformer(MapProperty::class) { it?.orNull?.nullIfEmpty()}
+        registerTransformer(ListProperty::class) { it?.orNull?.nullIfEmpty() }
         registerTransformer(Map::class) {
             it?.let {
-                Config.inMemory().apply {
-                    it.forEach { set(it.key.toString(), it.value) }
+                newConfig().apply {
+                    it.forEach { (key, value) -> set<Any>(listOf(key.toString()), value) }
                 }
             }
         }
